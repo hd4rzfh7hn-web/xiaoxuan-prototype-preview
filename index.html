@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>小轩 · 个人 AI 管家</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">XIAOXUAN AI STUDIO</p>
+        <h1>你好，今天也交给我一点事吧。</h1>
+        <p class="sub">你的个人管家 · 本地体验版</p>
+      </div>
+      <div class="avatar" aria-hidden="true">轩</div>
+    </header>
+
+    <section class="quick-stats" aria-label="今日概览">
+      <div class="stat"><strong id="todoCount">0</strong><span>待办事项</span></div>
+      <div class="stat"><strong id="doneCount">0</strong><span>已完成</span></div>
+      <div class="stat"><strong id="noteCount">0</strong><span>随手记</span></div>
+    </section>
+
+    <nav class="tabs" aria-label="功能导航">
+      <button class="tab active" data-panel="today">今日</button>
+      <button class="tab" data-panel="assistant">管家</button>
+      <button class="tab" data-panel="ordering">点单</button>
+      <button class="tab" data-panel="notes">记事</button>
+    </nav>
+
+    <section class="panel active" id="today">
+      <div class="section-heading"><div><p class="eyebrow">TODAY</p><h2>今日清单</h2></div><span class="pill">保存在本机</span></div>
+      <form id="todoForm" class="entry-row">
+        <input id="todoInput" maxlength="100" placeholder="添加一件要做的事…" autocomplete="off" required>
+        <button class="primary" type="submit">添加</button>
+      </form>
+      <ul id="todoList" class="task-list"></ul>
+      <div class="empty" id="todoEmpty">还没有待办。先加一件小事试试。</div>
+    </section>
+
+    <section class="panel" id="assistant">
+      <div class="section-heading"><div><p class="eyebrow">ASSISTANT</p><h2>和管家说句话</h2></div><span class="pill">演示模式</span></div>
+      <div class="notice">当前是离线原型，不会调用真正的大模型，也不会把内容发送到网络。</div>
+      <div id="chatLog" class="chat-log"><div class="bubble bot">你好！你可以试着说：“提醒我明天复习英语”或“帮我整理点单清单”。</div></div>
+      <form id="chatForm" class="chat-entry">
+        <input id="chatInput" maxlength="300" placeholder="输入你的需求…" autocomplete="off" required>
+        <button class="primary" type="submit">发送</button>
+      </form>
+      <p class="hint">演示版只识别简单指令。真正的 AI 接口以后再接入。</p>
+    </section>
+
+    <section class="panel" id="ordering">
+      <div class="section-heading"><div><p class="eyebrow">ORDER HELPER</p><h2>点单清单</h2></div><span class="pill">不提交订单</span></div>
+      <p class="description">先把想买的东西列清楚，再由你到商家小程序核对和下单。</p>
+      <form id="orderForm" class="stack-form">
+        <input id="itemInput" maxlength="80" placeholder="商品名称，例如：鸡肉饭" required>
+        <div class="two-col">
+          <input id="specInput" maxlength="60" placeholder="规格 / 口味">
+          <input id="qtyInput" type="number" min="1" max="99" value="1" aria-label="数量">
+        </div>
+        <input id="remarkInput" maxlength="120" placeholder="备注，例如：少辣、不加葱">
+        <button class="primary full" type="submit">加入点单清单</button>
+      </form>
+      <ul id="orderList" class="order-list"></ul>
+      <div class="empty" id="orderEmpty">清单还是空的。</div>
+      <button id="copyOrder" class="secondary full" type="button">复制点单清单</button>
+      <p class="hint">复制后由你在微信商家小程序中自行核对。不会自动提交或付款。</p>
+    </section>
+
+    <section class="panel" id="notes">
+      <div class="section-heading"><div><p class="eyebrow">QUICK NOTES</p><h2>随手记</h2></div><span class="pill">本地保存</span></div>
+      <form id="noteForm" class="stack-form">
+        <textarea id="noteInput" maxlength="500" rows="3" placeholder="记下突然想到的事情…" required></textarea>
+        <button class="primary full" type="submit">保存笔记</button>
+      </form>
+      <ul id="noteList" class="note-list"></ul>
+      <div class="empty" id="noteEmpty">还没有笔记。</div>
+    </section>
+
+    <section class="backup-tools" aria-labelledby="backupTitle">
+      <div class="section-heading">
+        <div><p class="eyebrow">DATA SAFETY</p><h2 id="backupTitle">数据备份与恢复</h2></div>
+      </div>
+      <p id="storageWarning" class="notice">数据仅保存在当前浏览器。导出的 JSON 可能包含私人内容，请妥善保管。</p>
+      <div class="backup-actions">
+        <button id="exportData" class="secondary" type="button">导出 JSON 备份</button>
+        <button id="importData" class="secondary" type="button">导入 JSON 备份</button>
+        <label for="restoreSnapshotSelect" class="hint">选择要恢复的本机快照（含更早记录与损坏原文）</label>
+        <select id="restoreSnapshotSelect" class="secondary" aria-label="选择本机恢复快照">
+          <option value="">正在读取快照…</option>
+        </select>
+        <button id="restoreLatestSnapshot" class="secondary" type="button">恢复所选快照</button>
+        <button id="safeResetCorruptData" class="secondary" type="button" hidden>安全重置损坏数据</button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p id="backupStatus" class="hint" aria-live="polite">导入前会在本机保存当前数据快照；不上传任何数据。</p>
+    </section>
+    <footer><span>小轩 AI 管家 · 原型 0.1</span><button id="clearData" class="text-button" type="button">清空本机演示数据</button></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
