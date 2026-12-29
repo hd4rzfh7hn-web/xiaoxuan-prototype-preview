@@ -282,9 +282,6 @@ async function restoreLatestSnapshot(){
 window.addEventListener("storage",e=>{
   if(e.key===null||STORAGE_KEYS.includes(e.key)){try{if(!sameRawSnapshot(readRawSnapshot(),lastKnownRawSnapshot))markTabStale();}catch{markTabStale();}}
 });
-window.addEventListener("storage",e=>{
-  if(e.key===null||STORAGE_KEYS.includes(e.key)){try{if(!sameRawSnapshot(readRawSnapshot(),lastKnownRawSnapshot))markTabStale();}catch{markTabStale();}}
-});
 
 function validateRawSnapshot(snapshot) {
   if (!hasOnlyKeys(snapshot, STORAGE_KEYS, STORAGE_KEYS) ||
