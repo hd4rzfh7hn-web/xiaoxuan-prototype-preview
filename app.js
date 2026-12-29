@@ -344,9 +344,34 @@ async function importBackup(file) {
 
 
 // 仅在本地数据损坏/不兼容时提供安全重置。先导出原始字符串，用户确认已保存后才清除。
+function downloadCorruptRecoveryFile(raw){
+  const recoveryFile={
+    format:BACKUP_FORMAT,
+    version:BACKUP_VERSION,
+    exportedAt:new Date().toISOString(),
+    recoveryOnly:true,
+    reason:"corrupt-data-safe-reset",
+    // 保留原始字符串；损坏 JSON 不能作为普通备份导入，文件仅供人工恢复/排障。
+    rawStorage:raw
+  };
+  const blob=new Blob([JSON.stringify(recoveryFile,null,2)],{type:"application/json;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="xiaoxuan-corrupt-recovery-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
+// 安全重置必须先导出损坏原文文件，并由用户确认文件已保存；取消/失败时不清除本机数据。
 async function safeResetCorruptData(){
   if(!recoveryRequired)return;
   let raw;try{raw=readRawSnapshot();}catch{alert("无法读取损坏原文，重置已取消。");return;}
+  try{downloadCorruptRecoveryFile(raw);}catch(error){alert("损坏原文文件导出失败，重置已取消。本机数据未修改。"+(error.message||""));return;}
+  const fileSaved=confirm("已开始下载损坏数据原文恢复文件（JSON）。请检查 Safari 下载/文件 App，确认文件已实际保存。\n\n只有确认文件已保存，才继续本机快照保存与安全重置。若下载被取消或找不到文件，请点取消，原数据会保留。\n\n确认文件已保存？");
+  if(!fileSaved){alert("未确认恢复文件已保存，安全重置已取消。本机损坏数据保持不变。");return;}
   const saved=await withStorageWriteLock("保存损坏原文",async()=>{
     const key=SNAPSHOT_PREFIX+"corrupt_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
     const value=JSON.stringify({createdAt:new Date().toISOString(),label:"损坏数据原文",rawStorage:raw});
@@ -356,12 +381,12 @@ async function safeResetCorruptData(){
   });
   if(!saved){alert("独立本机快照保存失败，重置已取消，损坏原文保持不变。");return;}
   refreshSnapshotPicker();
-  if(!confirm("损坏原文已保存到独立本机快照并通过回读核验。确定清除损坏数据吗？"))return;
+  if(!confirm("恢复文件已由你确认保存，独立本机快照也已回读核验。确定清除损坏数据吗？取消则保留原数据和两份恢复副本。"))return;
   const cleared=await withStorageWriteLock("安全重置",async()=>{
     if(!sameRawSnapshot(readRawSnapshot(),raw))throw Error("确认期间数据发生变化，已取消重置。请刷新后重试。");
     STORAGE_KEYS.forEach(k=>localStorage.removeItem(k));
   });
-  if(cleared){alert("损坏数据已清除。原文可通过“恢复最近一次快照”找回。");window.location.reload();}
+  if(cleared){alert("损坏数据已清除。恢复文件在你选择的下载位置；本机原文快照可通过“恢复所选快照”找回。");window.location.reload();}
 }
 
 async function saveList(key,value){
@@ -653,7 +678,9 @@ $("chatForm").addEventListener("submit", async (event) => {
 });
 
 // 清空前必须先导出；首次点击只生成备份，不会清空数据。
-$("clearData").addEventListener("click", async () => {
+// 网页无法得知下载是否真的保存成功（取消保存也会走到这里），
+// 所以清空前必须让用户明确确认已在「文件」App 看到备份文件，取消则不清空。
+async function clearLocalData() {
   if (recoveryRequired) {
     alert("检测到本机存在损坏数据，清空操作已锁定。请先导入有效备份或使用安全重置。");
     return;
@@ -662,6 +689,7 @@ $("clearData").addEventListener("click", async () => {
     if (downloadBackup()) alert("已生成备份。确认文件保存后，再次点击清空并确认。");
     return;
   }
+  if (!confirm("请先确认：你已经在「文件」App 里看到刚导出的备份文件了吗？没看到就点取消，先重新导出并保存。")) return;
   if (!confirm("确定清空本机待办、笔记和点单清单吗？")) return;
   const cleared = await withStorageWriteLock("清空数据", async () => {
     const before = readRawSnapshot();
@@ -685,7 +713,8 @@ $("clearData").addEventListener("click", async () => {
     storageIssues = []; recoveryRequired = false; backupExportedThisSession = false;
     render();
   }
-});
+}
+$("clearData").addEventListener("click", clearLocalData);
 
 $("exportData").addEventListener("click", downloadBackup);
 $("safeResetCorruptData").addEventListener("click", safeResetCorruptData);
